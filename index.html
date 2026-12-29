@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrepDesk — University Study Companion</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Optional lightweight parsers for DOCX (mammoth) and ZIP/PPTX (JSZip) + PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Clean scrollbar styling */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Prose-like styling for AI simplified notes */
+    .note-content h1, .note-content h2, .note-content h3 {
+      color: #0f172a; font-weight: 700; margin-top: 1.25rem; margin-bottom: 0.5rem;
+    }
+    .note-content h2 { font-size: 1.15rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.35rem; }
+    .note-content h3 { font-size: 1rem; color: #312e81; }
+    .note-content p { margin-bottom: 0.75rem; line-height: 1.7; color: #334155; }
+    .note-content ul, .note-content ol { margin-left: 1.25rem; margin-bottom: 0.85rem; space-y: 0.35rem; color: #334155; }
+    .note-content ul { list-style-type: disc; }
+    .note-content ol { list-style-type: decimal; }
+    .note-content li { margin-bottom: 0.35rem; line-height: 1.65; }
+    .note-content strong { color: #0f172a; font-weight: 600; }
+    .note-content blockquote {
+      border-left: 3px solid #4f46e5; background: #eef2ff; padding: 0.75rem 1rem;
+      border-radius: 0 0.5rem 0.5rem 0; margin: 0.75rem 0; color: #312e81; font-size: 0.95rem;
+    }
+    .note-content code {
+      background: #f1f5f9; color: #312e81; padding: 0.15rem 0.35rem; border-radius: 0.25rem; font-size: 0.9em;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header / Navigation -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Logo -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-slate-900">PrepDesk</span>
+          <span class="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-100">University</span>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Tabs -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Primary Navigation">
+        <button data-nav="materials" class="nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+          Materials
+          <span id="desktop-materials-count" class="text-xs px-1.5 py-0.5 rounded-md bg-white text-slate-600 shadow-sm">0</span>
+        </button>
+        <button data-nav="simplify" class="nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+          Simplify
+        </button>
+        <button data-nav="exam" class="nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          Exam Prep
+        </button>
+      </nav>
+
+      <!-- Active Sources Pill -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div id="active-source-pill" class="text-xs font-medium px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-slate-400" id="active-source-dot"></span>
+          <span id="active-source-text">No sources selected</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Message Banner (never uses alert) -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-24 md:pb-12">
+
+    <!-- ==================== TAB 1: MATERIALS ==================== -->
+    <section id="view-materials" class="space-y-6 animate-fade-in">
+      <!-- Intro Hero Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Course Materials</h1>
+          <p class="text-slate-500 mt-1 text-sm sm:text-base">Upload your lecture PDFs, PowerPoints, Word docs, or paste notes to simplify and generate likely exam questions.</p>
+        </div>
+        <button id="btn-load-sample" class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-semibold text-sm border border-brand-200 transition-colors flex items-center gap-2 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Try Sample Lecture Note
+        </button>
+      </div>
+
+      <!-- Input Card: Upload vs Paste Toggle -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="flex border-b border-slate-200 bg-slate-50/70">
+          <button id="input-tab-upload" class="flex-1 sm:flex-none px-6 py-3.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 bg-white transition-colors">
+            Upload Files
+          </button>
+          <button id="input-tab-paste" class="flex-1 sm:flex-none px-6 py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors">
+            Paste Lecture Notes
+          </button>
+        </div>
+
+        <!-- Upload Dropzone Panel -->
+        <div id="panel-upload" class="p-6">
+          <div id="dropzone" class="relative border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50/50 hover:bg-brand-50/30 rounded-2xl p-8 sm:p-10 text-center transition-all cursor-pointer">
+            <input id="file-input" type="file" multiple accept=".pdf,.pptx,.docx,.txt,text/plain" class="hidden" />
+            <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-600 mx-auto flex items-center justify-center mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <p class="text-base font-semibold text-slate-800">Drag & drop course files here, or <span class="text-brand-600 underline decoration-brand-300 underline-offset-2">browse</span></p>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1.5">Supports <strong>.PDF</strong>, <strong>.PPTX</strong>, <strong>.DOCX</strong>, and <strong>.TXT</strong> files</p>
+            <div id="upload-status" class="hidden mt-4 inline-flex items-center gap-2 text-xs font-medium text-brand-700 bg-brand-50 px-3 py-1.5 rounded-full border border-brand-200">
+              <svg class="animate-spin h-3.5 w-3.5 text-brand-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+              <span id="upload-status-text">Parsing document...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paste Notes Panel -->
+        <div id="panel-paste" class="hidden p-6 space-y-4">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="paste-title" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Note / Topic Title</label>
+              <input id="paste-title" type="text" placeholder="e.g., ECON 201 — Monetary Policy" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm transition" />
+            </div>
+            <div>
+              <label for="paste-course" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Course Code (Optional)</label>
+              <input id="paste-course" type="text" placeholder="e.g., Week 4 Lecture" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm transition" />
+            </div>
+          </div>
+          <div>
+            <label for="paste-content" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Lecture Content</label>
+            <textarea id="paste-content" rows="6" placeholder="Paste your lecture notes, slide text, or textbook excerpt here..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm leading-relaxed transition resize-y"></textarea>
+          </div>
+          <div class="flex justify-end">
+            <button id="btn-add-pasted" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Add to Study Desk
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Uploaded Sources List -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Your Uploaded Sources</h2>
+          <div class="flex items-center gap-3">
+            <button id="btn-select-all" class="hidden text-xs font-semibold text-brand-600 hover:text-brand-700">Select all</button>
+          </div>
+        </div>
+
+        <div id="materials-list" class="grid sm:grid-cols-2 gap-3">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="materials-empty" class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+          <p class="text-slate-600 font-medium text-sm">No course materials added yet.</p>
+          <p class="text-slate-400 text-xs mt-1">Upload a file above, paste lecture notes, or click <strong class="text-brand-600">Try Sample Lecture Note</strong> to get started instantly.</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Bar when sources exist -->
+      <div id="quick-actions-bar" class="hidden bg-white border border-brand-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+        <div>
+          <p class="font-semibold text-slate-900 text-sm">Ready to study <span id="selected-count-label" class="text-brand-600">0 sources</span></p>
+          <p class="text-xs text-slate-500 mt-0.5">Choose whether to simplify the material or generate practice exam questions.</p>
+        </div>
+        <div class="flex items-center gap-2.5 w-full sm:w-auto">
+          <button data-goto="simplify" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm transition">
+            Simplify Notes
+          </button>
+          <button data-goto="exam" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition">
+            Generate Exam
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SIMPLIFY ==================== -->
+    <section id="view-simplify" class="hidden space-y-6 animate-fade-in">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Simplify Notes</h1>
+        <p class="text-slate-500 mt-1 text-sm sm:text-base">Turn dense slides and PDFs into clear, university-level explanations tailored to how you learn.</p>
+      </div>
+
+      <!-- Controls Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2.5">Explanation Style</span>
+          <div class="grid sm:grid-cols-3 gap-2.5" id="simplify-style-group">
+            <button data-style="concepts" class="style-btn text-left p-3.5 rounded-xl border-2 border-brand-600 bg-brand-50/60 transition">
+              <div class="font-semibold text-sm text-brand-900">Key Concepts & Bullets</div>
+              <div class="text-xs text-slate-500 mt-0.5">Structured breakdown of core ideas & hierarchy.</div>
+            </button>
+            <button data-style="simple" class="style-btn text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white transition">
+              <div class="font-semibold text-sm text-slate-800">Explain Like I'm New</div>
+              <div class="text-xs text-slate-500 mt-0.5">Plain language with intuitive analogies & examples.</div>
+            </button>
+            <button data-style="exam" class="style-btn text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white transition">
+              <div class="font-semibold text-sm text-slate-800">Exam-Focused Summary</div>
+              <div class="text-xs text-slate-500 mt-0.5">Definitions, formulas, & high-yield testable facts.</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="text-xs text-slate-500" id="simplify-source-summary">Using selected materials from the Materials tab.</div>
+          <button id="btn-generate-simplify" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Simplify Selected Notes
+          </button>
+        </div>
+      </div>
+
+      <!-- Output Area -->
+      <div id="simplify-output-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 min-h-[260px]">
+        <div id="simplify-placeholder" class="h-full flex flex-col items-center justify-center text-center py-12">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+          </div>
+          <p class="font-semibold text-slate-700 text-sm">Your simplified study guide will appear here</p>
+          <p class="text-xs text-slate-400 mt-1 max-w-sm">Select one or more course materials, pick an explanation style, and click <strong>Simplify Selected Notes</strong>.</p>
+        </div>
+
+        <div id="simplify-loading" class="hidden py-16 text-center space-y-3">
+          <svg class="animate-spin h-8 w-8 text-brand-600 mx-auto" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+          <p class="text-sm font-medium text-slate-700">Analyzing your lecture material and simplifying...</p>
+          <p class="text-xs text-slate-400">Extracting key definitions, relationships, and exam-worthy takeaways.</p>
+        </div>
+
+        <div id="simplify-result-wrapper" class="hidden space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <span id="simplify-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200">Key Concepts</span>
+              <span id="simplify-timestamp" class="text-xs text-slate-400"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-copy-simplified" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                Copy Notes
+              </button>
+              <button data-goto="exam" class="px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-semibold transition">
+                Practice Questions →
+              </button>
+            </div>
+          </div>
+          <div id="simplify-content" class="note-content text-sm sm:text-base"></div>
+        </div>
+      </div>
+
+      <!-- Saved Simplify History -->
+      <div id="simplify-history-section" class="hidden space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Saved Summaries (This Session)</h3>
+        <div id="simplify-history-list" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: EXAM PREP ==================== -->
+    <section id="view-exam" class="hidden space-y-6 animate-fade-in">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">Exam Prep Generator</h1>
+        <p class="text-slate-500 mt-1 text-sm sm:text-base">Generate high-probability university examination questions strictly from your uploaded materials.</p>
+      </div>
+
+      <!-- Config Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div>
+            <label for="exam-type" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Question Type</label>
+            <select id="exam-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm font-medium">
+              <option value="mixed">Mixed (MCQ + Fill-in + Theory)</option>
+              <option value="mcq">MCQs (Multiple Choice)</option>
+              <option value="fill_blank">Fill in the Blank</option>
+              <option value="theory">Theory / Essay Questions</option>
+            </select>
+          </div>
+          <div>
+            <label for="exam-difficulty" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Difficulty Level</label>
+            <select id="exam-difficulty" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm font-medium">
+              <option value="Introductory">Introductory (Year 1)</option>
+              <option value="Standard University" selected>Standard University</option>
+              <option value="Challenging">Challenging / Analytical</option>
+            </select>
+          </div>
+          <div>
+            <label for="exam-count" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">Number of Questions</label>
+            <select id="exam-count" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm font-medium">
+              <option value="5" selected>5 Questions</option>
+              <option value="10">10 Questions</option>
+              <option value="15">15 Questions</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="text-xs text-slate-500" id="exam-source-summary">Questions will be grounded in your selected course materials.</div>
+          <button id="btn-generate-exam" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            Generate Exam Set
+          </button>
+        </div>
+      </div>
+
+      <!-- Score Summary Banner (Shown after grading or checking) -->
+      <div id="exam-score-banner" class="hidden bg-slate-900 text-white rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-md">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-white/10 flex flex-col items-center justify-center border border-white/15">
+            <span id="score-percent" class="text-lg font-extrabold leading-none">0%</span>
+            <span class="text-[10px] text-slate-300 mt-0.5 uppercase tracking-wide">Score</span>
+          </div>
+          <div>
+            <h3 class="font-bold text-base" id="score-headline">Quiz Progress</h3>
+            <p class="text-xs sm:text-sm text-slate-300 mt-0.5" id="score-details">0 of 0 auto-graded questions correct.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button id="btn-retry-incorrect" class="hidden flex-1 sm:flex-none px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs transition">
+            Retry Incorrect
+          </button>
+          <button id="btn-grade-all" class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs transition">
+            Check All Answers
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="exam-loading" class="hidden bg-white rounded-2xl border border-slate-200 p-16 text-center space-y-3">
+        <svg class="animate-spin h-8 w-8 text-brand-600 mx-auto" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
+        <p class="text-sm font-medium text-slate-700">Drafting likely exam questions from your files...</p>
+        <p class="text-xs text-slate-400">Creating MCQs, fill-in-the-blank terms, and structured marking schemes.</p>
+      </div>
+
+      <!-- Placeholder -->
+      <div id="exam-placeholder" class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        </div>
+        <p class="font-semibold text-slate-700 text-sm">Ready to test yourself?</p>
+        <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">Configure your question type, difficulty, and count above, then click <strong>Generate Exam Set</strong>.</p>
+      </div>
+
+      <!-- Questions Container -->
+      <div id="exam-questions-list" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-around px-2 py-2" aria-label="Mobile Navigation">
+    <button data-nav="materials" class="mobile-nav-btn flex-1 flex flex-col items-center gap-1 py-1 rounded-xl text-xs font-semibold transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+      <span>Materials</span>
+    </button>
+    <button data-nav="simplify" class="mobile-nav-btn flex-1 flex flex-col items-center gap-1 py-1 rounded-xl text-xs font-semibold transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+      <span>Simplify</span>
+    </button>
+    <button data-nav="exam" class="mobile-nav-btn flex-1 flex flex-col items-center gap-1 py-1 rounded-xl text-xs font-semibold transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+      <span>Exam Prep</span>
+    </button>
+  </nav>
+
+  <script>
+    // Configure PDF.js worker if available
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ==================== APPLICATION STATE ====================
+    const state = {
+      activeTab: 'materials',
+      materials: [], // { id, title, type, course, text, wordCount, pageEst, selected, addedAt }
+      simplifyStyle: 'concepts', // 'concepts' | 'simple' | 'exam'
+      simplifyHistory: [], // { id, styleLabel, content, timestamp }
+      currentQuiz: [], // Array of question objects
+      quizMeta: { difficulty: 'Standard University', type: 'mixed' },
+      answers: {}, // { [qIndex]: { value, checked, isCorrect, showScheme } }
+    };
+
+    // ==================== SAMPLE LECTURE NOTE ====================
+    const SAMPLE_LECTURE = {
+      title: 'Cellular Respiration & ATP Synthesis',
+      course: 'BIO 201 — Cell Biology',
+      type: 'TXT',
+      text: `Lecture 5: Cellular Respiration and Energy Metabolism
+
+1. Overview
+Cellular respiration is the set of metabolic reactions and processes that take place in the cells of organisms to convert chemical energy from oxygen molecules or nutrients into adenosine triphosphate (ATP), and then release waste products. The overall balanced equation for aerobic respiration of glucose is:
+C6H12O6 + 6 O2 -> 6 CO2 + 6 H2O + ~30-32 ATP.
+
+2. Glycolysis (Cytoplasm)
+Glycolysis is an anaerobic process occurring in the cytosol. It breaks down one 6-carbon glucose molecule into two 3-carbon pyruvate molecules. Key phases:
+- Energy Investment Phase: Uses 2 ATP to phosphorylate glucose.
+- Energy Payoff Phase: Produces 4 ATP (via substrate-level phosphorylation) and 2 NADH.
+- Net yield: 2 pyruvate, 2 ATP, 2 NADH.
+Key regulatory enzyme: Phosphofructokinase-1 (PFK-1), inhibited by high ATP and citrate, activated by AMP.
+
+3. Pyruvate Oxidation & Citric Acid Cycle (Mitochondrial Matrix)
+Each pyruvate is converted into Acetyl-CoA by the pyruvate dehydrogenase complex, releasing 1 CO2 and generating 1 NADH. Acetyl-CoA (2C) combines with oxaloacetate (4C) to form citrate (6C). Per turn of the Citric Acid Cycle (Krebs cycle): 3 NADH, 1 FADH2, 1 GTP (or ATP), and 2 CO2 are produced. Because one glucose yields two Acetyl-CoA molecules, the cycle turns twice per glucose.
+
+4. Oxidative Phosphorylation (Inner Mitochondrial Membrane)
+Consists of the Electron Transport Chain (ETC) and chemiosmosis:
+- Complexes I through IV transfer electrons from NADH and FADH2 to oxygen (the final electron acceptor), forming water.
+- Energy released pumps protons (H+) from the mitochondrial matrix into the intermembrane space, establishing the proton-motive force (electrochemical gradient).
+- ATP Synthase allows H+ ions to flow back into the matrix down their gradient, driving the phosphorylation of ADP to ATP. This stage generates approximately 26-28 ATP per glucose.
+
+5. Fermentation (Anaerobic Conditions)
+When oxygen is absent, cells regenerate NAD+ from NADH so glycolysis can continue:
+- Lactic acid fermentation (skeletal muscle, certain bacteria): pyruvate reduced to lactate.
+- Alcoholic fermentation (yeast): pyruvate converted to acetaldehyde, then ethanol + CO2.`
+    };
+
+    // ==================== GEMINI API HELPER ====================
+    const apiKey = ""; // Left empty per environment specification
+
+    async function callGemini(payload, retries = 3) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      let delay = 1000;
+      for (let i = 0; i <= retries; i++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!response.ok) {
+            if (response.status === 429 && i < retries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            const errText = await response.text();
+            throw new Error(`API error (${response.status}): ${errText || response.statusText}`);
+          }
+          return await response.json();
+        } catch (err) {
+          if (i === retries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // ==================== UTILITIES ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        error: 'bg-rose-700 text-white border-rose-600',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-sm font-medium animate-fade-in flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function countWords(text) {
+      const cleaned = (text || '').trim();
+      return cleaned ? cleaned.split(/\s+/).length : 0;
+    }
+
+    function getSelectedMaterials() {
+      return state.materials.filter(m => m.selected);
+    }
+
+    function getCombinedSourceText() {
+      const selected = getSelectedMaterials();
+      // Cap total prompt text to avoid token limits while preserving substance
+      return selected
+        .map(m => `=== SOURCE: ${m.title} (${m.type}) ===\n${m.text}`)
+        .join('\n\n')
+        .slice(0, 32000);
+    }
+
+    // Lightweight Markdown -> HTML renderer for simplified notes
+    function renderMarkdown(md) {
+      if (!md) return '';
+      let html = escapeHtml(md);
+      // Code inline
+      html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // Bold & italic
+      html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      // Headings
+      html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+      html = html.replace(/^# (.+)$/gm, '<h2>$1</h2>');
+      // Blockquotes
+      html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+      // Bullet lists
+      html = html.replace(/(?:^- .+(?:\n|$))+/gm, match => {
+        const items = match.trim().split('\n').map(line => `<li>${line.replace(/^- /, '')}</li>`).join('');
+        return `<ul>${items}</ul>`;
+      });
+      // Numbered lists
+      html = html.replace(/(?:^\d+\. .+(?:\n|$))+/gm, match => {
+        const items = match.trim().split('\n').map(line => `<li>${line.replace(/^\d+\. /, '')}</li>`).join('');
+        return `<ol>${items}</ol>`;
+      });
+      // Paragraphs
+      html = html.split(/\n{2,}/).map(block => {
+        const trimmed = block.trim();
+        if (!trimmed) return '';
+        if (/^<(h2|h3|ul|ol|blockquote)/.test(trimmed)) return trimmed;
+        return `<p>${trimmed.replace(/\n/g, '<br/>')}</p>`;
+      }).join('');
+      return html;
+    }
+
+    // ==================== FILE PARSING ====================
+    async function extractTextFromFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if (ext === 'txt') {
+        return await file.text();
+      }
+
+      if (ext === 'docx' && window.mammoth) {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const result = await mammoth.extractRawText({ arrayBuffer });
+          if (result.value && result.value.trim().length > 20) return result.value;
+        } catch (e) {
+          console.warn('DOCX parse fallback:', e);
+        }
+      }
+
+      if (ext === 'pptx' && window.JSZip) {
+        try {
+          const zip = await JSZip.loadAsync(file);
+          const slideFiles = Object.keys(zip.files)
+            .filter(name => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+            .sort((a, b) => parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10));
+          const slidesText = [];
+          for (const slideName of slideFiles) {
+            const xml = await zip.files[slideName].async('text');
+            const matches = [...xml.matchAll(/<a:t[^>]*>(.*?)<\/a:t>/g)].map(m => m[1]);
+            if (matches.length) {
+              slidesText.push(`[Slide ${slideName.match(/\d+/)[0]}]\n${matches.join(' ')}`);
+            }
+          }
+          if (slidesText.length) return slidesText.join('\n\n');
+        } catch (e) {
+          console.warn('PPTX parse fallback:', e);
+        }
+      }
+
+      if (ext === 'pdf' && window.pdfjsLib) {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const pages = [];
+          const maxPages = Math.min(pdf.numPages, 25);
+          for (let p = 1; p <= maxPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            const text = content.items.map(item => item.str).join(' ');
+            if (text.trim()) pages.push(`[Page ${p}]\n${text}`);
+          }
+          if (pages.length) return pages.join('\n\n');
+        } catch (e) {
+          console.warn('PDF parse fallback:', e);
+        }
+      }
+
+      // Graceful fallback message if binary parsing yields nothing (e.g., scanned PDF)
+      return `Uploaded file "${file.name}" (${ext.toUpperCase()}). Note: Automated text extraction returned minimal readable text (this can happen with scanned images). You can also paste the lecture text directly under "Paste Lecture Notes" for highest accuracy.`;
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['materials', 'simplify', 'exam'].forEach(name => {
+        document.getElementById(`view-${name}`).classList.toggle('hidden', name !== tab);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === tab;
+        btn.className = active
+          ? 'nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-white text-brand-700 shadow-sm'
+          : 'nav-btn px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900';
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === tab;
+        btn.className = active
+          ? 'mobile-nav-btn flex-1 flex flex-col items-center gap-1 py-1 rounded-xl text-xs font-semibold text-brand-600 bg-brand-50 transition'
+          : 'mobile-nav-btn flex-1 flex flex-col items-center gap-1 py-1 rounded-xl text-xs font-semibold text-slate-500 transition';
+      });
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== RENDER MATERIALS ====================
+    function updateHeaderAndSummaries() {
+      const total = state.materials.length;
+      const selected = getSelectedMaterials();
+      document.getElementById('desktop-materials-count').textContent = total;
+
+      const dot = document.getElementById('active-source-dot');
+      const pillText = document.getElementById('active-source-text');
+      if (selected.length === 0) {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        pillText.textContent = 'No sources selected';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        pillText.textContent = `${selected.length} source${selected.length > 1 ? 's' : ''} active`;
+      }
+
+      const label = selected.length > 0
+        ? `Using: ${selected.map(s => s.title).join(', ')}`
+        : 'No materials selected yet — go to Materials to add or select a source.';
+      document.getElementById('simplify-source-summary').textContent = label;
+      document.getElementById('exam-source-summary').textContent = label;
+
+      const quickBar = document.getElementById('quick-actions-bar');
+      quickBar.classList.toggle('hidden', selected.length === 0);
+      document.getElementById('selected-count-label').textContent = `${selected.length} source${selected.length > 1 ? 's' : ''}`;
+    }
+
+    function renderMaterials() {
+      const list = document.getElementById('materials-list');
+      const empty = document.getElementById('materials-empty');
+      const selectAllBtn = document.getElementById('btn-select-all');
+
+      if (state.materials.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        selectAllBtn.classList.add('hidden');
+        updateHeaderAndSummaries();
+        return;
+      }
+
+      empty.classList.add('hidden');
+      selectAllBtn.classList.remove('hidden');
+      const allSelected = state.materials.every(m => m.selected);
+      selectAllBtn.textContent = allSelected ? 'Deselect all' : 'Select all';
+
+      const badgeColors = {
+        PDF: 'bg-rose-50 text-rose-700 border-rose-200',
+        PPTX: 'bg-amber-50 text-amber-700 border-amber-200',
+        DOCX: 'bg-blue-50 text-blue-700 border-blue-200',
+        TXT: 'bg-slate-100 text-slate-700 border-slate-200',
+      };
+
+      list.innerHTML = state.materials.map(m => `
+        <div class="group bg-white rounded-2xl border-2 transition-all p-4 flex items-start gap-3 ${m.selected ? 'border-brand-600 shadow-sm bg-brand-50/20' : 'border-slate-200 hover:border-slate-300'}">
+          <button onclick="toggleMaterial('${m.id}')" class="mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition ${m.selected ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-300 bg-white'}">
+            ${m.selected ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+          </button>
+          <div class="flex-1 min-w-0 cursor-pointer" onclick="toggleMaterial('${m.id}')">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${badgeColors[m.type] || badgeColors.TXT}">${escapeHtml(m.type)}</span>
+              ${m.course ? `<span class="text-xs text-slate-400 truncate">${escapeHtml(m.course)}</span>` : ''}
+            </div>
+            <h3 class="font-semibold text-sm text-slate-900 mt-1 truncate">${escapeHtml(m.title)}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">~${m.wordCount.toLocaleString()} words · Est. ${m.pageEst} page${m.pageEst > 1 ? 's' : ''}</p>
+          </div>
+          <button onclick="deleteMaterial('${m.id}')" title="Remove file" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+      `).join('');
+
+      updateHeaderAndSummaries();
+    }
+
+    function addMaterial({ title, type, course = '', text }) {
+      const wc = countWords(text);
+      const item = {
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        title: title.trim() || 'Untitled Material',
+        type: (type || 'TXT').toUpperCase(),
+        course: course.trim(),
+        text: text.trim(),
+        wordCount: wc,
+        pageEst: Math.max(1, Math.ceil(wc / 320)),
+        selected: true,
+        addedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      state.materials.unshift(item);
+      renderMaterials();
+    }
+
+    window.toggleMaterial = function (id) {
+      const m = state.materials.find(item => item.id === id);
+      if (m) {
+        m.selected = !m.selected;
+        renderMaterials();
+      }
+    };
+
+    window.deleteMaterial = function (id) {
+      state.materials = state.materials.filter(item => item.id !== id);
+      renderMaterials();
+      showToast('Material removed.', 'info');
+    };
+
+    // ==================== SIMPLIFY MODE ====================
+    async function generateSimplified() {
+      const selected = getSelectedMaterials();
+      if (selected.length === 0) {
+        showToast('Please select at least one course material first.', 'warning');
+        switchTab('materials');
+        return;
+      }
+
+      const stylePrompts = {
+        concepts: {
+          label: 'Key Concepts & Bullets',
+          instruction: 'Break down the lecture material into well-organized headings, core concepts, and concise bullet points suitable for a university student revising quickly. Bold key terms.'
+        },
+        simple: {
+          label: "Explain Like I'm New",
+          instruction: 'Explain every complex idea in plain, intuitive language using everyday analogies and simple examples, as if tutoring a student encountering this topic for the very first time. Keep it accurate for university level.'
+        },
+        exam: {
+          label: 'Exam-Focused Summary',
+          instruction: 'Produce a high-yield exam revision sheet. Highlight exact definitions, formulas/equations, comparisons, mechanisms, and likely pitfalls examiners test on.'
+        },
+      };
+
+      const style = stylePrompts[state.simplifyStyle];
+      const sourceText = getCombinedSourceText();
+
+      document.getElementById('simplify-placeholder').classList.add('hidden');
+      document.getElementById('simplify-result-wrapper').classList.add('hidden');
+      document.getElementById('simplify-loading').classList.remove('hidden');
+      document.getElementById('btn-generate-simplify').disabled = true;
+
+      try {
+        const payload = {
+          systemInstruction: {
+            parts: [{
+              text: `You are PrepDesk, an expert university academic tutor. Your job is to simplify lecture materials clearly using clean Markdown (## headings, **bold terms**, bullet points, and > blockquotes for key takeaways). Stay strictly faithful to the provided source material. ${style.instruction}`
+            }]
+          },
+          contents: [{
+            parts: [{
+              text: `Simplify the following university course material:\n\n${sourceText}`
+            }]
+          }]
+        };
+
+        const result = await callGemini(payload);
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('No simplified text was returned.');
+
+        const entry = {
+          id: Date.now(),
+          styleLabel: style.label,
+          rawText: text,
+          html: renderMarkdown(text),
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+        state.simplifyHistory.unshift(entry);
+        displaySimplifiedEntry(entry);
+        renderSimplifyHistory();
+        showToast('Simplified notes ready!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not simplify notes. Please try again.', 'error');
+        document.getElementById('simplify-placeholder').classList.remove('hidden');
+      } finally {
+        document.getElementById('simplify-loading').classList.add('hidden');
+        document.getElementById('btn-generate-simplify').disabled = false;
+      }
+    }
+
+    function displaySimplifiedEntry(entry) {
+      document.getElementById('simplify-placeholder').classList.add('hidden');
+      document.getElementById('simplify-result-wrapper').classList.remove('hidden');
+      document.getElementById('simplify-badge').textContent = entry.styleLabel;
+      document.getElementById('simplify-timestamp').textContent = `Generated at ${entry.timestamp}`;
+      document.getElementById('simplify-content').innerHTML = entry.html;
+      document.getElementById('simplify-content').dataset.raw = entry.rawText;
+    }
+
+    function renderSimplifyHistory() {
+      const section = document.getElementById('simplify-history-section');
+      const list = document.getElementById('simplify-history-list');
+      if (state.simplifyHistory.length <= 1) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+      list.innerHTML = state.simplifyHistory.map((item, idx) => `
+        <button onclick="selectSimplifyHistory(${idx})" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:border-brand-400 hover:text-brand-700 transition">
+          ${escapeHtml(item.styleLabel)} · ${item.timestamp}
+        </button>
+      `).join('');
+    }
+
+    window.selectSimplifyHistory = function (idx) {
+      const entry = state.simplifyHistory[idx];
+      if (entry) displaySimplifiedEntry(entry);
+    };
+
+    // ==================== EXAM GENERATOR ====================
+    async function generateExam() {
+      const selected = getSelectedMaterials();
+      if (selected.length === 0) {
+        showToast('Please select at least one course material first.', 'warning');
+        switchTab('materials');
+        return;
+      }
+
+      const qType = document.getElementById('exam-type').value;
+      const difficulty = document.getElementById('exam-difficulty').value;
+      const count = parseInt(document.getElementById('exam-count').value, 10);
+      const sourceText = getCombinedSourceText();
+
+      document.getElementById('exam-placeholder').classList.add('hidden');
+      document.getElementById('exam-score-banner').classList.add('hidden');
+      document.getElementById('exam-questions-list').innerHTML = '';
+      document.getElementById('exam-loading').classList.remove('hidden');
+      document.getElementById('btn-generate-exam').disabled = true;
+
+      const typeInstruction = {
+        mixed: 'Generate a balanced mix of "mcq", "fill_blank", and "theory" questions.',
+        mcq: 'Generate ONLY "mcq" (multiple choice with 4 plausible options) questions.',
+        fill_blank: 'Generate ONLY "fill_blank" questions where the prompt contains "_____" for the missing key term.',
+        theory: 'Generate ONLY "theory" (university essay / structured short-answer) questions with detailed marking scheme points.',
+      }[qType];
+
+      try {
+        const payload = {
+          systemInstruction: {
+            parts: [{
+              text: `You are a university examiner setting a ${difficulty} exam strictly based on the provided lecture material. Do not invent outside facts. ${typeInstruction} For every fill_blank question, make sure "correctAnswer" is a concise 1-3 word exact term from the material. For theory questions, include a thorough "modelAnswer" and 3-5 bullet points in "markingScheme".`
+            }]
+          },
+          contents: [{
+            parts: [{
+              text: `Generate exactly ${count} high-probability exam questions from this material:\n\n${sourceText}`
+            }]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  type: { type: 'STRING', enum: ['mcq', 'fill_blank', 'theory'] },
+                  question: { type: 'STRING' },
+                  options: { type: 'ARRAY', items: { type: 'STRING' } },
+                  correctAnswer: { type: 'STRING' },
+                  explanation: { type: 'STRING' },
+                  modelAnswer: { type: 'STRING' },
+                  markingScheme: { type: 'ARRAY', items: { type: 'STRING' } }
+                },
+                required: ['type', 'question']
+              }
+            }
+          }
+        };
+
+        const result = await callGemini(payload);
+        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawJson) throw new Error('Empty quiz payload');
+        const questions = JSON.parse(rawJson);
+        if (!Array.isArray(questions) || questions.length === 0) throw new Error('Invalid question array');
+
+        state.currentQuiz = questions;
+        state.quizMeta = { difficulty, type: qType };
+        state.answers = {};
+        renderExamQuestions();
+        showToast(`Generated ${questions.length} ${difficulty} questions!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to generate exam questions. Please try again.', 'error');
+        document.getElementById('exam-placeholder').classList.remove('hidden');
+      } finally {
+        document.getElementById('exam-loading').classList.add('hidden');
+        document.getElementById('btn-generate-exam').disabled = false;
+      }
+    }
+
+    function updateScoreBanner() {
+      const autoQuestions = state.currentQuiz
+        .map((q, idx) => ({ q, idx }))
+        .filter(({ q }) => q.type === 'mcq' || q.type === 'fill_blank');
+
+      const banner = document.getElementById('exam-score-banner');
+      if (state.currentQuiz.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+
+      if (autoQuestions.length === 0) {
+        document.getElementById('score-percent').textContent = 'Theory';
+        document.getElementById('score-headline').textContent = 'Structured Essay Practice';
+        document.getElementById('score-details').textContent = 'Draft your answers below and reveal each marking scheme to self-grade.';
+        document.getElementById('btn-retry-incorrect').classList.add('hidden');
+        document.getElementById('btn-grade-all').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('btn-grade-all').classList.remove('hidden');
+      const checkedCount = autoQuestions.filter(({ idx }) => state.answers[idx]?.checked).length;
+      const correctCount = autoQuestions.filter(({ idx }) => state.answers[idx]?.isCorrect).length;
+      const incorrectCount = checkedCount - correctCount;
+      const pct = Math.round((correctCount / autoQuestions.length) * 100);
+
+      document.getElementById('score-percent').textContent = checkedCount ? `${pct}%` : '—';
+      document.getElementById('score-headline').textContent = checkedCount === autoQuestions.length ? 'Quiz Complete!' : 'Exam Practice Active';
+      document.getElementById('score-details').textContent = `${correctCount} of ${autoQuestions.length} auto-graded questions correct (${checkedCount} checked).`;
+      document.getElementById('btn-retry-incorrect').classList.toggle('hidden', incorrectCount === 0);
+    }
+
+    function renderExamQuestions() {
+      const container = document.getElementById('exam-questions-list');
+      if (state.currentQuiz.length === 0) {
+        container.innerHTML = '';
+        updateScoreBanner();
+        return;
+      }
+
+      const typeBadges = {
+        mcq: { label: 'MCQ', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+        fill_blank: { label: 'Fill in the Blank', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+        theory: { label: 'Theory / Essay', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      };
+
+      container.innerHTML = state.currentQuiz.map((q, idx) => {
+        const ans = state.answers[idx] || {};
+        const badge = typeBadges[q.type] || typeBadges.mcq;
+
+        let bodyHtml = '';
+        if (q.type === 'mcq' && Array.isArray(q.options)) {
+          bodyHtml = `<div class="space-y-2 mt-4">
+            ${q.options.map((opt, oIdx) => {
+              const isSelected = ans.value === opt;
+              const isCorrectOpt = normalizeText(opt) === normalizeText(q.correctAnswer);
+              let optClass = 'border-slate-200 hover:border-brand-400 bg-white text-slate-800';
+              if (ans.checked) {
+                if (isCorrectOpt) optClass = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold';
+                else if (isSelected && !isCorrectOpt) optClass = 'border-rose-400 bg-rose-50 text-rose-900';
+                else optClass = 'border-slate-200 bg-slate-50 text-slate-500 opacity-75';
+              } else if (isSelected) {
+                optClass = 'border-brand-600 bg-brand-50 text-brand-900 font-semibold';
+              }
+              return `
+                <button onclick="selectMcq(${idx}, ${oIdx})" ${ans.checked ? 'disabled' : ''} class="w-full text-left px-4 py-3 rounded-xl border-2 text-sm transition flex items-start gap-3 ${optClass}">
+                  <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${String.fromCharCode(65 + oIdx)}</span>
+                  <span class="flex-1 pt-0.5">${escapeHtml(opt)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>`;
+
+          if (ans.checked) {
+            bodyHtml += `
+              <div class="mt-4 p-3.5 rounded-xl text-sm border ${ans.isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'}">
+                <strong>${ans.isCorrect ? 'Correct!' : 'Incorrect.'}</strong>
+                ${!ans.isCorrect ? `Correct answer: <strong>${escapeHtml(q.correctAnswer || '')}</strong>.` : ''}
+                ${q.explanation ? `<p class="mt-1 text-xs sm:text-sm opacity-90">${escapeHtml(q.explanation)}</p>` : ''}
+              </div>
+            `;
+          }
+        } else if (q.type === 'fill_blank') {
+          bodyHtml = `
+            <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+              <input type="text" id="fill-input-${idx}" value="${escapeHtml(ans.value || '')}" oninput="updateFillValue(${idx}, this.value)" placeholder="Type the missing term..." class="flex-1 px-4 py-2.5 rounded-xl border-2 ${ans.checked ? (ans.isCorrect ? 'border-emerald-500 bg-emerald-50' : 'border-rose-400 bg-rose-50') : 'border-slate-300 focus:border-brand-500'} outline-none text-sm transition" ${ans.checked ? 'readonly' : ''} />
+              <button onclick="checkFillBlank(${idx})" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition shrink-0">
+                ${ans.checked ? 'Checked' : 'Check Answer'}
+              </button>
+            </div>
+          `;
+          if (ans.checked) {
+            bodyHtml += `
+              <div class="mt-3 p-3.5 rounded-xl text-sm border ${ans.isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-950'}">
+                <strong>${ans.isCorrect ? 'Spot on!' : 'Answer Revealed:'}</strong> Expected term: <strong>${escapeHtml(q.correctAnswer || '')}</strong>
+                ${q.explanation ? `<p class="mt-1 text-xs sm:text-sm opacity-90">${escapeHtml(q.explanation)}</p>` : ''}
+              </div>
+            `;
+          }
+        } else if (q.type === 'theory') {
+          bodyHtml = `
+            <div class="mt-4 space-y-3">
+              <textarea rows="4" oninput="updateTheoryValue(${idx}, this.value)" placeholder="Draft your university essay / structured response here..." class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm leading-relaxed transition resize-y">${escapeHtml(ans.value || '')}</textarea>
+              <button onclick="toggleScheme(${idx})" class="px-4 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-semibold transition">
+                ${ans.showScheme ? 'Hide Marking Scheme & Model Answer' : 'Show Marking Scheme / Model Answer'}
+              </button>
+              ${ans.showScheme ? `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 animate-fade-in">
+                  ${Array.isArray(q.markingScheme) && q.markingScheme.length ? `
+                    <div>
+                      <h4 class="text-xs font-bold uppercase tracking-wider text-brand-700 mb-1.5">Key Grading Points (Marking Scheme)</h4>
+                      <ul class="list-disc ml-5 space-y-1 text-sm text-slate-700">
+                        ${q.markingScheme.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+                  ${q.modelAnswer ? `
+                    <div>
+                      <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Model Answer Summary</h4>
+                      <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(q.modelAnswer)}</p>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Question ${idx + 1} of ${state.currentQuiz.length}</span>
+              <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${badge.cls}">${badge.label}</span>
+            </div>
+            <h3 class="text-base sm:text-lg font-semibold text-slate-900 leading-snug">${escapeHtml(q.question)}</h3>
+            ${bodyHtml}
+          </article>
+        `;
+      }).join('');
+
+      updateScoreBanner();
+    }
+
+    function normalizeText(s) {
+      return String(s || '').toLowerCase().trim().replace(/[^\w\s]/g, '');
+    }
+
+    window.selectMcq = function (qIdx, optIdx) {
+      const q = state.currentQuiz[qIdx];
+      const selectedOpt = q.options[optIdx];
+      const isCorrect = normalizeText(selectedOpt) === normalizeText(q.correctAnswer);
+      state.answers[qIdx] = { value: selectedOpt, checked: true, isCorrect };
+      renderExamQuestions();
+    };
+
+    window.updateFillValue = function (qIdx, val) {
+      state.answers[qIdx] = { ...(state.answers[qIdx] || {}), value: val };
+    };
+
+    window.checkFillBlank = function (qIdx) {
+      const q = state.currentQuiz[qIdx];
+      const val = (state.answers[qIdx]?.value || '').trim();
+      const target = normalizeText(q.correctAnswer);
+      const user = normalizeText(val);
+      const isCorrect = user.length > 0 && (user === target || target.includes(user) && user.length >= 4);
+      state.answers[qIdx] = { value: val, checked: true, isCorrect };
+      renderExamQuestions();
+    };
+
+    window.updateTheoryValue = function (qIdx, val) {
+      state.answers[qIdx] = { ...(state.answers[qIdx] || {}), value: val };
+    };
+
+    window.toggleScheme = function (qIdx) {
+      const current = state.answers[qIdx] || {};
+      state.answers[qIdx] = { ...current, showScheme: !current.showScheme };
+      renderExamQuestions();
+    };
+
+    function gradeAllAuto() {
+      state.currentQuiz.forEach((q, idx) => {
+        if (q.type === 'mcq' && !state.answers[idx]?.checked) {
+          state.answers[idx] = { value: state.answers[idx]?.value || '', checked: true, isCorrect: false };
+        }
+        if (q.type === 'fill_blank' && !state.answers[idx]?.checked) {
+          const val = (state.answers[idx]?.value || '').trim();
+          const target = normalizeText(q.correctAnswer);
+          const user = normalizeText(val);
+          const isCorrect = user.length > 0 && user === target;
+          state.answers[qIdxSafe(idx)] = { value: val, checked: true, isCorrect };
+        }
+      });
+      renderExamQuestions();
+    }
+
+    function qIdxSafe(i) { return i; }
+
+    // ==================== EVENT WIRING ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Navigation buttons
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.nav));
+      });
+      document.querySelectorAll('[data-goto]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+      });
+
+      // Upload vs Paste inner tabs
+      const tabUpload = document.getElementById('input-tab-upload');
+      const tabPaste = document.getElementById('input-tab-paste');
+      const panelUpload = document.getElementById('panel-upload');
+      const panelPaste = document.getElementById('panel-paste');
+
+      tabUpload.addEventListener('click', () => {
+        tabUpload.className = 'flex-1 sm:flex-none px-6 py-3.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 bg-white transition-colors';
+        tabPaste.className = 'flex-1 sm:flex-none px-6 py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors';
+        panelUpload.classList.remove('hidden');
+        panelPaste.classList.add('hidden');
+      });
+
+      tabPaste.addEventListener('click', () => {
+        tabPaste.className = 'flex-1 sm:flex-none px-6 py-3.5 text-sm font-semibold border-b-2 border-brand-600 text-brand-700 bg-white transition-colors';
+        tabUpload.className = 'flex-1 sm:flex-none px-6 py-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors';
+        panelPaste.classList.remove('hidden');
+        panelUpload.classList.add('hidden');
+      });
+
+      // Drag and drop & file picker
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('file-input');
+      const uploadStatus = document.getElementById('upload-status');
+      const uploadStatusText = document.getElementById('upload-status-text');
+
+      dropzone.addEventListener('click', () => fileInput.click());
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+          e.preventDefault();
+          dropzone.classList.add('border-brand-500', 'bg-brand-50/40');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+          e.preventDefault();
+          dropzone.classList.remove('border-brand-500', 'bg-brand-50/40');
+        });
+      });
+
+      async function handleFiles(files) {
+        if (!files || !files.length) return;
+        uploadStatus.classList.remove('hidden');
+        let added = 0;
+        for (const file of files) {
+          const ext = file.name.split('.').pop().toUpperCase();
+          uploadStatusText.textContent = `Parsing ${file.name}...`;
+          try {
+            const text = await extractTextFromFile(file);
+            addMaterial({
+              title: file.name.replace(/\.[^/.]+$/, ''),
+              type: ['PDF', 'PPTX', 'DOCX', 'TXT'].includes(ext) ? ext : 'TXT',
+              course: 'Uploaded File',
+              text,
+            });
+            added++;
+          } catch (err) {
+            console.error(err);
+            showToast(`Could not read ${file.name}.`, 'error');
+          }
+        }
+        uploadStatus.classList.add('hidden');
+        fileInput.value = '';
+        if (added) showToast(`Added ${added} course file${added > 1 ? 's' : ''}!`, 'success');
+      }
+
+      dropzone.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+      fileInput.addEventListener('change', e => handleFiles(e.target.files));
+
+      // Paste lecture note submission
+      document.getElementById('btn-add-pasted').addEventListener('click', () => {
+        const title = document.getElementById('paste-title').value;
+        const course = document.getElementById('paste-course').value;
+        const text = document.getElementById('paste-content').value.trim();
+        if (text.length < 20) {
+          showToast('Please paste at least a couple of sentences of lecture notes.', 'warning');
+          return;
+        }
+        addMaterial({ title: title || 'Pasted Lecture Note', type: 'TXT', course: course || 'Pasted Notes', text });
+        document.getElementById('paste-title').value = '';
+        document.getElementById('paste-course').value = '';
+        document.getElementById('paste-content').value = '';
+        showToast('Lecture note added to your Study Desk!', 'success');
+      });
+
+      // Sample lecture note button
+      document.getElementById('btn-load-sample').addEventListener('click', () => {
+        addMaterial(SAMPLE_LECTURE);
+        showToast('Sample lecture note loaded! Try Simplify or Exam Prep.', 'success');
+      });
+
+      // Select all / Deselect all
+      document.getElementById('btn-select-all').addEventListener('click', () => {
+        const allSelected = state.materials.every(m => m.selected);
+        state.materials.forEach(m => (m.selected = !allSelected));
+        renderMaterials();
+      });
+
+      // Simplify style buttons
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.simplifyStyle = btn.dataset.style;
+          document.querySelectorAll('.style-btn').forEach(b => {
+            const active = b.dataset.style === state.simplifyStyle;
+            b.className = active
+              ? 'style-btn text-left p-3.5 rounded-xl border-2 border-brand-600 bg-brand-50/60 transition'
+              : 'style-btn text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white transition';
+            b.querySelector('div').className = active ? 'font-semibold text-sm text-brand-900' : 'font-semibold text-sm text-slate-800';
+          });
+        });
+      });
+
+      document.getElementById('btn-generate-simplify').addEventListener('click', generateSimplified);
+
+      // Copy simplified notes using execCommand
+      document.getElementById('btn-copy-simplified').addEventListener('click', () => {
+        const raw = document.getElementById('simplify-content').dataset.raw || '';
+        const ta = document.createElement('textarea');
+        ta.value = raw;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Simplified notes copied to clipboard!', 'success');
+        } catch {
+          showToast('Could not copy notes.', 'error');
+        }
+        ta.remove();
+      });
+
+      // Exam actions
+      document.getElementById('btn-generate-exam').addEventListener('click', generateExam);
+      document.getElementById('btn-grade-all').addEventListener('click', gradeAllAuto);
+      document.getElementById('btn-retry-incorrect').addEventListener('click', () => {
+        Object.keys(state.answers).forEach(idx => {
+          if (state.answers[idx]?.checked && !state.answers[idx]?.isCorrect) {
+            delete state.answers[idx];
+          }
+        });
+        renderExamQuestions();
+        showToast('Incorrect questions reset — try them again!', 'info');
+      });
+
+      // Initial render
+      switchTab('materials');
+      renderMaterials();
+    });
+  </script>
+  <script>
+    // PrepDesk fixes. Loaded AFTER the main <script>.
+
+    // 1. API: ask for a key only if needed; don't retry bad requests
+    const MODEL = 'gemini-3-flash-preview';
+    async function callGemini(payload, retries = 3) {
+      let key = '';
+      try { key = localStorage.getItem('geminiKey') || ''; } catch {}
+      let asked = false;
+      for (let i = 0; ; i++) {
+        let res;
+        try {
+          res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent${key ? '?key=' + encodeURIComponent(key) : ''}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+          });
+        } catch (e) { if (i >= retries) throw e; }
+        if (res?.ok) return res.json();
+        if (res) {
+          const msg = await res.text();
+          const keyProblem = [401, 403].includes(res.status) || /API.?key/i.test(msg);
+          if (keyProblem && !asked) {
+            asked = true;
+            key = (prompt('Paste your Gemini API key:') || '').trim();
+            if (key) { try { localStorage.setItem('geminiKey', key); } catch {} i--; continue; }
+          }
+          if (![429, 500, 503].includes(res.status) || i >= retries) {
+            throw new Error(`API error ${res.status}: ${msg}`);
+          }
+        }
+        await new Promise(r => setTimeout(r, 1000 * 2 ** i));
+      }
+    }
+
+    // 2. Markdown: "* " bullets, headings without blank lines
+    function renderMarkdown(md) {
+      const inline = s => s.replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(?!\s)([^*]+?)\*/g, '<em>$1</em>');
+      let html = '', list = '';
+      const close = () => { if (list) html += `</${list}>`; list = ''; };
+      for (const line of escapeHtml(md).split('\n')) {
+        const t = line.trim();
+        let m;
+        if ((m = t.match(/^(#{1,6})\s+(.*)/))) {
+          close();
+          const h = m[1].length < 3 ? 'h2' : 'h3';
+          html += `<${h}>${inline(m[2])}</${h}>`;
+        } else if ((m = t.match(/^([-*]|\d+\.)\s+(.*)/))) {
+          const type = /\d/.test(m[1]) ? 'ol' : 'ul';
+          if (list !== type) { close(); list = type; html += `<${type}>`; }
+          html += `<li>${inline(m[2])}</li>`;
+        } else {
+          close();
+          if (t.startsWith('&gt;')) html += `<blockquote>${inline(t.slice(4).trim())}</blockquote>`;
+          else if (t) html += `<p>${inline(t)}</p>`;
+        }
+      }
+      close();
+      return html;
+    }
+
+    // 3. Marking: ignore spaces/hyphens, keep Greek letters, no partial matches
+    function normalizeText(s) {
+      return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}+]/gu, '');
+    }
+    function markFill(i) {
+      const value = (state.answers[i]?.value || '').trim();
+      const isCorrect = !!value && normalizeText(value) === normalizeText(state.currentQuiz[i].correctAnswer);
+      state.answers[i] = { value, checked: true, isCorrect };
+    }
+    window.checkFillBlank = i => {
+      if (!(state.answers[i]?.value || '').trim()) return showToast('Type an answer first.', 'warning');
+      markFill(i);
+      renderExamQuestions();
+    };
+    function gradeAllAuto() {
+      state.currentQuiz.forEach((q, i) => {
+        if (state.answers[i]?.checked) return;
+        if (q.type === 'fill_blank') markFill(i);
+        if (q.type === 'mcq') state.answers[i] = { value: '', checked: true, isCorrect: false };
+      });
+      renderExamQuestions();
+    }
+
+    // 4. MCQ answers returned as "B" now match the option text
+    const originalRender = renderExamQuestions;
+    renderExamQuestions = function () {
+      state.currentQuiz.forEach(q => {
+        if (q.type !== 'mcq' || !q.options) return;
+        if (q.options.some(o => normalizeText(o) === normalizeText(q.correctAnswer))) return;
+        const m = String(q.correctAnswer || '').trim().match(/^(?:option\s+)?([A-D])(?:[).:]|$)/i);
+        if (m) q.correctAnswer = q.options[m[1].toUpperCase().charCodeAt(0) - 65];
+      });
+      originalRender();
+    };
+
+    // 5. Unreadable files are rejected (no quizzes made from the error text)
+    const originalExtract = extractTextFromFile;
+    extractTextFromFile = async function (file) {
+      const text = await originalExtract(file);
+      if (!text.trim() || text.startsWith('Uploaded file "')) throw new Error('No readable text');
+      return /\.pptx$/i.test(file.name)
+        ? new DOMParser().parseFromString(text.replace(/</g, '&lt;'), 'text/html').documentElement.textContent
+        : text;
+    };
+  </script>
+</body>
+</html>
